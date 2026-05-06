@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CELL WAR — Host</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a1a; color: #e0e0ff; font-family: 'Inter', sans-serif; overflow: hidden; width: 100vw; height: 100vh; }
+
+    #starfield { position: fixed; inset: 0; z-index: 0; }
+    #physics-canvas { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; }
+    #particle-canvas { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+
+    #info-bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.75rem 1.5rem;
+      background: rgba(0,0,0,0.5); backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    #info-bar .session-code { font-family: 'Orbitron', sans-serif; font-size: 1.4rem; color: #ffd700; letter-spacing: 0.2em; text-shadow: 0 0 15px rgba(255,215,0,0.5); }
+    #info-bar .session-code span { font-size: 0.65rem; color: #a0a0cc; letter-spacing: 0.05em; display: block; margin-bottom: 2px; }
+    #info-bar .q-info { font-family: 'Orbitron', sans-serif; font-size: 1rem; color: #a55eea; text-align: center; }
+    #info-bar .counters { text-align: right; font-size: 0.85rem; color: #a0a0cc; line-height: 1.6; }
+    #info-bar .counters b { color: #00d4ff; }
+
+    #timer-display {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 5; font-family: 'Orbitron', sans-serif;
+      font-size: clamp(4rem, 12vw, 8rem); font-weight: 900;
+      color: rgba(255,255,255,0.15);
+      text-shadow: 0 0 60px rgba(255,255,255,0.05);
+      pointer-events: none; user-select: none;
+      transition: color 0.5s;
+    }
+    #timer-display.warning { color: rgba(255,71,87,0.3); text-shadow: 0 0 60px rgba(255,71,87,0.15); }
+
+    #control-panel {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding: 0.75rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem;
+    }
+    .ctrl-btn {
+      padding: 0.65rem 1.5rem; border-radius: 8px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.8rem; font-weight: 700;
+      border: none; cursor: pointer; letter-spacing: 0.05em;
+      transition: transform 0.1s, box-shadow 0.2s;
+    }
+    .ctrl-btn:active { transform: scale(0.97); }
+    .ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+    #btn-start { background: linear-gradient(135deg, #2ed573, #1ab360); color: #0a0a1a; box-shadow: 0 0 20px rgba(46,213,115,0.3); }
+    #btn-end-early { background: linear-gradient(135deg, #ff4757, #cc2233); color: #fff; box-shadow: 0 0 20px rgba(255,71,87,0.3); }
+    #btn-next { background: linear-gradient(135deg, #00d4ff, #0099bb); color: #0a0a1a; box-shadow: 0 0 20px rgba(0,212,255,0.3); display: none; }
+    .ctrl-info { color: #a0a0cc; font-size: 0.8rem; margin-left: auto; text-align: right; }
+    .ctrl-info b { color: #ffd700; font-size: 0.9rem; }
+
+    #question-overlay {
+      position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+      z-index: 8; max-width: 80vw; text-align: center;
+      pointer-events: none;
+    }
+    #question-overlay .q-text {
+      font-size: clamp(1.2rem, 3vw, 2rem); font-weight: 600;
+      color: rgba(255,255,255,0.9);
+      text-shadow: 0 2px 20px rgba(0,0,0,0.8);
+      padding: 0.75rem 2rem;
+      background: rgba(0,0,0,0.4);
+      border-radius: 12px;
+      backdrop-filter: blur(4px);
+    }
+    #question-overlay.hidden { display: none; }
+
+    #lobby-screen {
+      position: fixed; inset: 0; z-index: 15;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(10,10,26,0.95);
+    }
+    #lobby-screen h1 { font-family: 'Orbitron', sans-serif; font-size: clamp(3rem,8vw,6rem); font-weight: 900; color: #00d4ff; text-shadow: 0 0 40px rgba(0,212,255,0.5); margin-bottom: 0.5rem; }
+    #lobby-screen .join-url { font-size: clamp(1rem, 2.5vw, 1.5rem); color: #ffd700; margin-bottom: 2rem; letter-spacing: 0.05em; }
+    #lobby-screen .code-big { font-family: 'Orbitron', sans-serif; font-size: clamp(3rem,10vw,8rem); color: #ffd700; letter-spacing: 0.4em; text-shadow: 0 0 60px rgba(255,215,0,0.5); line-height: 1; }
+    #lobby-screen .student-count { color: #a0a0cc; font-size: 1.1rem; margin-top: 2rem; }
+    #lobby-screen .student-count b { color: #2ed573; }
+    #lobby-screen .hint { color: rgba(255,255,255,0.3); font-size: 0.85rem; margin-top: 1.5rem; }
+    #lobby-screen.hidden { display: none; }
+
+    #winner-fill {
+      position: fixed; inset: 0; z-index: 25;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.6s;
+    }
+    #winner-fill .winner-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(2rem, 6vw, 5rem); font-weight: 900;
+      color: #fff; text-align: center;
+      text-shadow: 0 4px 40px rgba(0,0,0,0.5);
+      padding: 0 2rem;
+    }
+    #winner-fill .correct-badge { font-size: clamp(1rem, 2.5vw, 1.5rem); color: rgba(255,255,255,0.8); margin-top: 1rem; }
+
+    #stats-screen {
+      position: fixed; inset: 0; z-index: 30;
+      background: #0a0a1a;
+      overflow-y: auto;
+      padding: 2rem 1.5rem;
+      display: none;
+    }
+    #stats-screen h1 { font-family: 'Orbitron', sans-serif; text-align: center; color: #ffd700; font-size: clamp(1.5rem,4vw,2.5rem); margin-bottom: 2rem; }
+    .stats-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+    .stat-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 1.5rem; }
+    .stat-card .icon { font-size: 2rem; margin-bottom: 0.5rem; }
+    .stat-card h3 { font-family: 'Orbitron', sans-serif; font-size: 0.85rem; color: #a0a0cc; letter-spacing: 0.1em; margin-bottom: 1rem; }
+    .stat-card .value { font-size: 1.2rem; color: #e0e0ff; font-weight: 600; line-height: 1.4; }
+    .stat-card .sub { color: #a0a0cc; font-size: 0.85rem; margin-top: 0.25rem; }
+    .leaderboard { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 1.5rem; }
+    .leaderboard h3 { font-family: 'Orbitron', sans-serif; font-size: 0.85rem; color: #a0a0cc; letter-spacing: 0.1em; margin-bottom: 1rem; }
+    .lb-row { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .lb-row:last-child { border-bottom: none; }
+    .lb-rank { font-family: 'Orbitron', sans-serif; width: 2rem; text-align: center; color: #ffd700; font-size: 0.9rem; }
+    .lb-name { flex: 1; font-weight: 600; }
+    .lb-title { font-size: 0.75rem; color: #a55eea; }
+    .lb-score { font-family: 'Orbitron', sans-serif; color: #00d4ff; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+  <canvas id="physics-canvas"></canvas>
+  <canvas id="particle-canvas"></canvas>
+
+  <div id="info-bar">
+    <div class="session-code"><span>SESSION CODE</span><span id="display-code">——</span></div>
+    <div class="q-info" id="q-info">Waiting for students...</div>
+    <div class="counters">
+      Students: <b id="student-count">0</b><br>
+      Votes: <b id="vote-count">0</b>
+    </div>
+  </div>
+
+  <div id="timer-display">—</div>
+
+  <div id="question-overlay" class="hidden">
+    <div class="q-text" id="overlay-q-text"></div>
+  </div>
+
+  <div id="lobby-screen">
+    <h1>⚡ CELL WAR</h1>
+    <p class="join-url">Go to <b id="join-url-display"></b> and enter code:</p>
+    <div class="code-big" id="lobby-code">——</div>
+    <p class="join-url" style="margin-top:1rem;font-size:clamp(0.8rem,1.5vw,1rem);">or go directly to <b id="join-direct-display"></b></p>
+    <p class="student-count">Students connected: <b id="lobby-student-count">0</b></p>
+    <p class="hint">Use the control panel below to start the first question</p>
+  </div>
+
+  <div id="winner-fill">
+    <div class="winner-text" id="winner-text"></div>
+    <div class="correct-badge" id="correct-badge"></div>
+  </div>
+
+  <div id="stats-screen">
+    <h1>⚡ GAME OVER — FINAL STATS</h1>
+    <div class="stats-cards" id="stats-cards"></div>
+    <div class="leaderboard">
+      <h3>LEADERBOARD</h3>
+      <div id="leaderboard-rows"></div>
+    </div>
+  </div>
+
+  <div id="control-panel">
+    <button class="ctrl-btn" id="btn-start" onclick="hostStartQuestion()">▶ START GAME</button>
+    <button class="ctrl-btn" id="btn-end-early" onclick="hostEndEarly()" disabled>⏭ END EARLY</button>
+    <button class="ctrl-btn" id="btn-next" onclick="hostNextQuestion()">NEXT QUESTION →</button>
+    <div class="ctrl-info">
+      Q <b id="ctrl-q-num">—</b> / <b id="ctrl-q-total">—</b> &nbsp;|&nbsp;
+      Code: <b id="ctrl-code">—</b> &nbsp;|&nbsp;
+      <b id="ctrl-students">0</b> students &nbsp;|&nbsp;
+      <b id="ctrl-votes">0</b> votes
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // ── State ────────────────────────────────────────────────────────────────
+    const socket = io();
+    const urlParams = new URLSearchParams(window.location.search);
+    const SESSION_CODE = urlParams.get('session') || '';
+    const DEMO_MODE = urlParams.get('demo') === 'true';
+
+    let currentQuestionIndex = -1;
+    let totalQuestions = 0;
+    let voteCounts = [];
+
+    let gameState = 'lobby';
+
+    const CHOICE_COLORS = ['#00d4ff', '#ff4757', '#2ed573', '#a55eea'];
+    const CHOICE_LABELS = ['A', 'B', 'C', 'D'];
+
+    // ── Init ─────────────────────────────────────────────────────────────────
+    document.getElementById('display-code').textContent = SESSION_CODE;
+    document.getElementById('lobby-code').textContent = SESSION_CODE;
+    document.getElementById('ctrl-code').textContent = SESSION_CODE;
+    const origin = window.location.origin;
+    document.getElementById('join-url-display').textContent = `${origin}/join`;
+    document.getElementById('join-direct-display').textContent = `${origin}/join/${SESSION_CODE}`;
+
+    socket.emit('register_host', { sessionCode: SESSION_CODE });
+
+    // ── Socket events ─────────────────────────────────────────────────────────
+    socket.on('host_registered', ({ studentCount, questionCount, sessionName }) => {
+      totalQuestions = questionCount;
+      document.getElementById('ctrl-q-total').textContent = questionCount;
+      updateStudentCount(studentCount);
+      document.title = `CELL WAR — ${sessionName}`;
+    });
+
+    socket.on('student_joined', ({ name, totalStudents }) => {
+      updateStudentCount(totalStudents);
+    });
+
+    socket.on('question_started', ({ question, choices, questionIndex, total }) => {
+      currentQuestionIndex = questionIndex;
+      totalQuestions = total;
+      voteCounts = new Array(choices.length).fill(0);
+      gameState = 'question';
+
+      document.getElementById('q-info').textContent = `Q${questionIndex+1} / ${total}`;
+      document.getElementById('ctrl-q-num').textContent = questionIndex + 1;
+      document.getElementById('ctrl-q-total').textContent = total;
+      document.getElementById('overlay-q-text').textContent = question;
+      document.getElementById('question-overlay').classList.remove('hidden');
+      document.getElementById('vote-count').textContent = '0';
+      document.getElementById('ctrl-votes').textContent = '0';
+
+      document.getElementById('btn-start').style.display = 'none';
+      document.getElementById('btn-end-early').disabled = false;
+      document.getElementById('btn-next').style.display = 'none';
+
+      hideLobby();
+      startPhysics(choices);
+    });
+
+    socket.on('vote_update', ({ choiceIndex, voteCounts: newCounts }) => {
+      voteCounts = newCounts;
+      const total = voteCounts.reduce((a, b) => a + b, 0);
+      document.getElementById('vote-count').textContent = total;
+      document.getElementById('ctrl-votes').textContent = total;
+      updateCircleSizes(newCounts);
+    });
+
+    socket.on('timer_tick', ({ secondsRemaining }) => {
+      const el = document.getElementById('timer-display');
+      el.textContent = secondsRemaining;
+      el.className = secondsRemaining <= 10 ? 'warning' : '';
+    });
+
+    socket.on('voting_closed', ({ winnerIndex, finalCounts }) => {
+      gameState = 'reveal';
+      document.getElementById('btn-end-early').disabled = true;
+      document.getElementById('timer-display').textContent = '0';
+      triggerWinnerReveal(winnerIndex, finalCounts);
+    });
+
+    socket.on('session_ended', ({ stats }) => {
+      showStatsScreen(stats);
+    });
+
+    // ── Host controls ─────────────────────────────────────────────────────────
+    function hostStartQuestion() {
+      socket.emit('start_question', { questionIndex: 0 });
+    }
+
+    function hostEndEarly() {
+      socket.emit('end_question_early', {});
+    }
+
+    function hostNextQuestion() {
+      document.getElementById('btn-next').style.display = 'none';
+      socket.emit('next_question', {});
+    }
+
+    // ── UI helpers ────────────────────────────────────────────────────────────
+    function updateStudentCount(n) {
+      document.getElementById('student-count').textContent = n;
+      document.getElementById('ctrl-students').textContent = n;
+      document.getElementById('lobby-student-count').textContent = n;
+    }
+
+    function hideLobby() {
+      document.getElementById('lobby-screen').classList.add('hidden');
+    }
+
+    function showStatsScreen(stats) {
+      document.getElementById('stats-screen').style.display = 'block';
+
+      document.getElementById('stats-cards').innerHTML = `
+        <div class="stat-card">
+          <div class="icon">🤝</div>
+          <h3>MOST AGREED UPON</h3>
+          <div class="value">${escHtml(stats.mostAgreed.questionText)}</div>
+          <div class="sub">"${escHtml(stats.mostAgreed.winnerChoice)}" — ${stats.mostAgreed.percentage}% agreement</div>
+        </div>
+        <div class="stat-card">
+          <div class="icon">⚔️</div>
+          <h3>MOST CONTESTED</h3>
+          <div class="value">${escHtml(stats.mostContested.questionText)}</div>
+          <div class="sub">${(stats.mostContested.top2 || []).map(t => `"${escHtml(t.choice)}" (${t.count})`).join(' vs ')}</div>
+        </div>
+        ${stats.clutch ? `
+        <div class="stat-card">
+          <div class="icon">⚡</div>
+          <h3>CLUTCH FACTOR</h3>
+          <div class="value">${escHtml(stats.clutch.questionText)}</div>
+          <div class="sub">"${escHtml(stats.clutch.choiceText)}" — ${stats.clutch.count} clutch votes</div>
+        </div>` : ''}
+      `;
+
+      const lbEl = document.getElementById('leaderboard-rows');
+      lbEl.innerHTML = '';
+      const medals = ['🥇','🥈','🥉'];
+      (stats.leaderboard || []).forEach((entry, i) => {
+        lbEl.innerHTML += `
+          <div class="lb-row">
+            <div class="lb-rank">${medals[i] || `${i+1}`}</div>
+            <div class="lb-name">${escHtml(entry.name)}<br><span class="lb-title">${escHtml(entry.title)}</span></div>
+            <div class="lb-score">${entry.score}/${stats.totalQuestions}</div>
+          </div>`;
+      });
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ── Demo mode ─────────────────────────────────────────────────────────────
+    if (DEMO_MODE) {
+      console.log('[DEMO] Demo mode active — random votes every 2s');
+      setInterval(() => {
+        if (gameState === 'question' && voteCounts.length > 0) {
+          const choiceIndex = Math.floor(Math.random() * voteCounts.length);
+          socket.emit('submit_vote', { questionId: null, choiceIndex });
+        }
+      }, 2000);
+    }
+
+    // ── Starfield ─────────────────────────────────────────────────────────────
+    (function initStarfield() {
+      const canvas = document.getElementById('starfield');
+      const ctx = canvas.getContext('2d');
+      let stars = [];
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        stars = Array.from({ length: 200 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.5 + 0.3,
+          opacity: Math.random() * 0.6 + 0.1,
+          twinkle: Math.random() * Math.PI * 2,
+          speed: Math.random() * 0.02 + 0.005,
+        }));
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      function drawStars(ts) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        stars.forEach(s => {
+          s.twinkle += s.speed;
+          const opacity = s.opacity * (0.7 + 0.3 * Math.sin(s.twinkle));
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+          ctx.fill();
+        });
+        requestAnimationFrame(drawStars);
+      }
+      requestAnimationFrame(drawStars);
+    })();
+
+    // ── Physics ───────────────────────────────────────────────────────────────
+    const { Engine, Bodies, Body, Events, World } = Matter;
+
+    let engine = null;
+    let circles = [];
+    let physicsActive = false;
+    let revealPhase = false;
+    let revealWinnerIdx = -1;
+    let filling = false;
+
+    let drawLoopRunning = false;
+
+    const W = () => window.innerWidth;
+    const H = () => window.innerHeight;
+    const PANEL_H = 70;
+
+    function startPhysics(choices) {
+      // Tear down previous engine if any
+      if (engine) {
+        World.clear(engine.world);
+        Engine.clear(engine);
+        engine = null;
+      }
+      physicsActive = false;
+      revealPhase = false;
+      filling = false;
+      circles = [];
+
+      engine = Engine.create({ gravity: { x: 0, y: 0 } });
+
+      const thickness = 100;
+      const walls = [
+        Bodies.rectangle(W() / 2, -thickness / 2, W() + 200, thickness, { isStatic: true }),
+        Bodies.rectangle(W() / 2, H() - PANEL_H + thickness / 2, W() + 200, thickness, { isStatic: true }),
+        Bodies.rectangle(-thickness / 2, H() / 2, thickness, H() + 200, { isStatic: true }),
+        Bodies.rectangle(W() + thickness / 2, H() / 2, thickness, H() + 200, { isStatic: true }),
+      ];
+      World.add(engine.world, walls);
+
+      circles = choices.map((label, i) => {
+        const radius = 70;
+        const angle = (i / choices.length) * Math.PI * 2 - Math.PI / 2;
+        const cx = W() / 2 + Math.cos(angle) * (W() * 0.25);
+        const cy = H() / 2 + Math.sin(angle) * (H() * 0.2);
+        const body = Bodies.circle(cx, cy, radius, {
+          restitution: 0.85, friction: 0, frictionAir: 0.01,
+          label: `choice-${i}`,
+        });
+        Body.setVelocity(body, {
+          x: (Math.random() - 0.5) * 4,
+          y: (Math.random() - 0.5) * 4,
+        });
+        World.add(engine.world, body);
+        return {
+          body,
+          radius,
+          color: CHOICE_COLORS[i],
+          shortLabel: CHOICE_LABELS[i],
+          fullLabel: label,
+          voteCount: 0,
+          targetRadius: radius,
+          absorbed: false,
+        };
+      });
+
+      physicsActive = true;
+      Engine.run(engine);
+
+      if (!drawLoopRunning) {
+        drawLoopRunning = true;
+        requestAnimationFrame(physicsDrawLoop);
+      }
+    }
+
+    function physicsDrawLoop() {
+      const canvas = document.getElementById('physics-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function frame() {
+        canvas.width = W();
+        canvas.height = H();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (!physicsActive) { requestAnimationFrame(frame); return; }
+
+        // Separation force
+        if (!revealPhase) {
+          for (let i = 0; i < circles.length; i++) {
+            for (let j = i + 1; j < circles.length; j++) {
+              const a = circles[i], b = circles[j];
+              if (a.absorbed || b.absorbed) continue;
+              const dx = b.body.position.x - a.body.position.x;
+              const dy = b.body.position.y - a.body.position.y;
+              const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+              const minDist = (a.radius + b.radius) * 1.5;
+              if (dist < minDist) {
+                const force = (minDist - dist) / minDist * 0.003;
+                Body.applyForce(b.body, b.body.position, { x: dx / dist * force, y: dy / dist * force });
+                Body.applyForce(a.body, a.body.position, { x: -dx / dist * force, y: -dy / dist * force });
+              }
+            }
+          }
+          // Nudge stalled circles
+          circles.forEach(c => {
+            if (c.absorbed) return;
+            const spd = Math.sqrt(c.body.velocity.x ** 2 + c.body.velocity.y ** 2);
+            if (spd < 0.5) {
+              Body.setVelocity(c.body, {
+                x: c.body.velocity.x + (Math.random() - 0.5) * 0.5,
+                y: c.body.velocity.y + (Math.random() - 0.5) * 0.5,
+              });
+            }
+          });
+        }
+
+        // Smooth radius interpolation + physics body scale sync
+        circles.forEach(c => {
+          if (c.absorbed) return;
+          const prevR = c.body.circleRadius;
+          c.radius += (c.targetRadius - c.radius) * 0.12;
+          if (prevR && Math.abs(c.radius / prevR - 1) > 0.01) {
+            Body.scale(c.body, c.radius / prevR, c.radius / prevR);
+          }
+        });
+
+        // Draw circles
+        circles.forEach((c, i) => {
+          if (c.absorbed) return;
+          const { x, y } = c.body.position;
+          const r = c.radius;
+
+          // Glow halo
+          const grd = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 1.5);
+          grd.addColorStop(0, c.color + '33');
+          grd.addColorStop(1, 'transparent');
+          ctx.fillStyle = grd;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Circle fill
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = c.color + '22';
+          ctx.fill();
+
+          // Border
+          ctx.strokeStyle = c.color;
+          ctx.lineWidth = (revealPhase && i === revealWinnerIdx) ? 6 : 3;
+          ctx.shadowColor = c.color;
+          ctx.shadowBlur = (revealPhase && i === revealWinnerIdx) ? 40 : 20;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          // Winner pulse ring
+          if (revealPhase && i === revealWinnerIdx) {
+            const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.008);
+            ctx.beginPath();
+            ctx.arc(x, y, r + 10 + pulse * 15, 0, Math.PI * 2);
+            ctx.strokeStyle = c.color + '88';
+            ctx.lineWidth = 4;
+            ctx.shadowColor = c.color;
+            ctx.shadowBlur = 20;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+
+          // Hide text on the winner once it starts filling the screen
+          if (!(filling && i === revealWinnerIdx)) {
+            ctx.fillStyle = '#fff';
+            ctx.font = `bold ${Math.max(14, r * 0.28)}px Orbitron, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(0,0,0,0.8)';
+            ctx.shadowBlur = 6;
+            ctx.fillText(c.shortLabel, x, y - r * 0.18);
+
+            ctx.font = `600 ${Math.max(11, r * 0.22)}px Inter, sans-serif`;
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.fillText(c.voteCount, x, y + r * 0.2);
+
+            if (r > 50) {
+              const maxChars = Math.floor(r / 8);
+              const lbl = c.fullLabel.length > maxChars ? c.fullLabel.slice(0, maxChars) + '…' : c.fullLabel;
+              ctx.font = `${Math.max(10, r * 0.14)}px Inter, sans-serif`;
+              ctx.fillStyle = 'rgba(255,255,255,0.6)';
+              ctx.fillText(lbl, x, y + r * 0.45);
+            }
+          }
+          ctx.shadowBlur = 0;
+        });
+
+        requestAnimationFrame(frame);
+      }
+      frame();
+    }
+
+    function updateCircleSizes(counts) {
+      circles.forEach((c, i) => {
+        const prev = c.voteCount;
+        c.voteCount = counts[i] || 0;
+        if (counts[i] > prev) {
+          c.targetRadius = 70 + counts[i] * 8;
+          triggerJiggle(c);
+        }
+      });
+    }
+
+    function triggerJiggle(c) {
+      const baseTarget = c.targetRadius;
+      let start = null;
+      function animate(ts) {
+        if (!start) start = ts;
+        const t = Math.min((ts - start) / 400, 1);
+        const scale = 1 + Math.sin(t * Math.PI) * 0.15 * (1 - t);
+        c.radius = baseTarget * scale;
+        if (t < 1) requestAnimationFrame(animate);
+        else c.radius = baseTarget;
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // ── Winner Reveal ─────────────────────────────────────────────────────────
+    function triggerWinnerReveal(winnerIndex, finalCounts) {
+      revealPhase = true;
+      revealWinnerIdx = winnerIndex;
+      document.getElementById('question-overlay').classList.add('hidden');
+      document.getElementById('timer-display').textContent = '';
+
+      const winner = circles[winnerIndex];
+      if (!winner) return;
+
+      const losers = circles.filter((_, i) => i !== winnerIndex);
+      let huntInterval = null;
+
+      function hunt() {
+        const alive = losers.filter(l => !l.absorbed);
+        if (alive.length === 0) {
+          clearInterval(huntInterval);
+          huntInterval = null;
+          setTimeout(doFill, 300);
+          return;
+        }
+
+        // Stop losers
+        alive.forEach(l => Body.setVelocity(l.body, { x: 0, y: 0 }));
+
+        // Find nearest loser
+        let nearest = alive[0], nearestDist = Infinity;
+        alive.forEach(l => {
+          const dx = l.body.position.x - winner.body.position.x;
+          const dy = l.body.position.y - winner.body.position.y;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < nearestDist) { nearestDist = d; nearest = l; }
+        });
+
+        // Homing velocity
+        const dx = nearest.body.position.x - winner.body.position.x;
+        const dy = nearest.body.position.y - winner.body.position.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        Body.setVelocity(winner.body, { x: (dx / len) * 12, y: (dy / len) * 12 });
+
+        // Check absorption
+        if (nearestDist < winner.radius + nearest.radius) {
+          absorb(nearest);
+        }
+      }
+
+      function absorb(target) {
+        target.absorbed = true;
+        Body.setVelocity(target.body, { x: 0, y: 0 });
+        spawnParticles(target.body.position.x, target.body.position.y, target.color);
+        winner.targetRadius = Math.min(winner.targetRadius + target.radius * 0.6, 400);
+      }
+
+      huntInterval = setInterval(hunt, 50);
+
+      function doFill() {
+        filling = true;
+        Body.setVelocity(winner.body, { x: 0, y: 0 });
+        Body.setPosition(winner.body, { x: W() / 2, y: H() / 2 });
+        winner.targetRadius = Math.max(W(), H()) * 1.5;
+
+        setTimeout(() => {
+          const fillEl = document.getElementById('winner-fill');
+          fillEl.style.background = winner.color + 'dd';
+          fillEl.style.pointerEvents = 'auto';
+
+          document.getElementById('winner-text').textContent = winner.fullLabel;
+          document.getElementById('correct-badge').textContent = `🏆 THE CROWD HAS SPOKEN`;
+          fillEl.style.opacity = '1';
+
+          setTimeout(() => {
+            document.getElementById('btn-next').style.display = 'inline-block';
+            fillEl.style.opacity = '0';
+            setTimeout(() => {
+              fillEl.style.pointerEvents = 'none';
+              fillEl.style.background = '';
+            }, 600);
+          }, 4000);
+        }, 1400);
+      }
+    }
+
+    // ── Particles ─────────────────────────────────────────────────────────────
+    (function initParticles() {
+      const canvas = document.getElementById('particle-canvas');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      });
+      const ctx = canvas.getContext('2d');
+      let particles = [];
+
+      window.spawnParticles = function(x, y, color) {
+        for (let i = 0; i < 12; i++) {
+          const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.5;
+          const speed = 4 + Math.random() * 6;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 4 + Math.random() * 5,
+            color,
+            life: 1,
+            decay: 0.025 + Math.random() * 0.02,
+          });
+        }
+      };
+
+      function drawParticles() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles = particles.filter(p => p.life > 0);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.95;
+          p.vy *= 0.95;
+          p.life -= p.decay;
+          const alpha = Math.floor(Math.max(0, p.life) * 255).toString(16).padStart(2, '0');
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.color + alpha;
+          ctx.fill();
+        });
+        requestAnimationFrame(drawParticles);
+      }
+      requestAnimationFrame(drawParticles);
+    })();
+  </script>
+</body>
+</html>

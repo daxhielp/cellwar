@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>CELL WAR — Join</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a1a;
+      color: #e0e0ff;
+      font-family: 'Inter', sans-serif;
+      min-height: 100dvh;
+      display: flex; flex-direction: column;
+    }
+    .header {
+      background: rgba(0,0,0,0.4);
+      padding: 0.75rem 1rem;
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .header .name { font-weight: 600; color: #00d4ff; font-size: 0.9rem; }
+    .header .code { font-family: 'Orbitron', sans-serif; font-size: 0.75rem; color: #a55eea; letter-spacing: 0.1em; }
+    .screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 1.5rem; }
+
+    /* Join screen */
+    #join-screen { width: 100%; max-width: 400px; }
+    #join-screen h1 {
+      font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 900;
+      color: #00d4ff; text-align: center; margin-bottom: 0.5rem;
+      text-shadow: 0 0 20px rgba(0,212,255,0.5);
+    }
+    #join-screen .code-badge {
+      text-align: center; font-family: 'Orbitron', sans-serif;
+      font-size: 2rem; color: #ffd700; letter-spacing: 0.3em;
+      margin-bottom: 2rem; text-shadow: 0 0 20px rgba(255,215,0,0.4);
+    }
+    .field { margin-bottom: 1.25rem; }
+    .field label { display: block; font-size: 0.8rem; color: #a0a0cc; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .field input {
+      width: 100%; background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 10px;
+      padding: 1rem; color: #e0e0ff; font-size: 1.1rem;
+      font-family: 'Inter', sans-serif; outline: none;
+    }
+    .field input:focus { border-color: #00d4ff; }
+    .btn-join {
+      width: 100%; padding: 1.1rem;
+      background: linear-gradient(135deg, #00d4ff, #0099bb);
+      color: #0a0a1a; font-family: 'Orbitron', sans-serif;
+      font-weight: 700; font-size: 1.1rem;
+      border: none; border-radius: 10px; cursor: pointer;
+      box-shadow: 0 0 30px rgba(0,212,255,0.3);
+      min-height: 60px;
+    }
+    .error { color: #ff4757; text-align: center; margin-top: 0.75rem; font-size: 0.9rem; }
+
+    /* Lobby screen */
+    #lobby-screen { text-align: center; }
+    #lobby-screen h2 { font-family: 'Orbitron', sans-serif; color: #2ed573; font-size: 1.5rem; margin-bottom: 1rem; }
+    #lobby-screen p { color: #a0a0cc; }
+
+    /* Voting screen */
+    #voting-screen { width: 100%; }
+    .q-progress { color: #a0a0cc; font-size: 0.8rem; text-align: center; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .q-text { font-size: clamp(1.1rem, 4vw, 1.4rem); font-weight: 600; text-align: center; margin-bottom: 1.5rem; line-height: 1.4; }
+    .timer-bar-wrap { background: rgba(255,255,255,0.1); border-radius: 4px; height: 6px; margin-bottom: 1.5rem; overflow: hidden; }
+    .timer-bar { height: 100%; border-radius: 4px; background: #00d4ff; transition: width 1s linear, background 0.5s; }
+    .choices { display: flex; flex-direction: column; gap: 0.75rem; }
+    .choice-btn {
+      width: 100%; min-height: 80px; padding: 1rem 1.25rem;
+      border-radius: 12px; border: 2px solid transparent;
+      font-family: 'Inter', sans-serif; font-size: 1rem; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; gap: 0.75rem;
+      transition: transform 0.1s, box-shadow 0.2s;
+      text-align: left;
+    }
+    .choice-btn:active { transform: scale(0.98); }
+    .choice-btn[data-choice="0"] { background: rgba(0,212,255,0.1); border-color: rgba(0,212,255,0.4); color: #00d4ff; }
+    .choice-btn[data-choice="1"] { background: rgba(255,71,87,0.1); border-color: rgba(255,71,87,0.4); color: #ff4757; }
+    .choice-btn[data-choice="2"] { background: rgba(46,213,115,0.1); border-color: rgba(46,213,115,0.4); color: #2ed573; }
+    .choice-btn[data-choice="3"] { background: rgba(165,94,234,0.1); border-color: rgba(165,94,234,0.4); color: #a55eea; }
+    .choice-btn:hover:not(:disabled)[data-choice="0"] { background: rgba(0,212,255,0.2); box-shadow: 0 0 20px rgba(0,212,255,0.2); }
+    .choice-btn:hover:not(:disabled)[data-choice="1"] { background: rgba(255,71,87,0.2); box-shadow: 0 0 20px rgba(255,71,87,0.2); }
+    .choice-btn:hover:not(:disabled)[data-choice="2"] { background: rgba(46,213,115,0.2); box-shadow: 0 0 20px rgba(46,213,115,0.2); }
+    .choice-btn:hover:not(:disabled)[data-choice="3"] { background: rgba(165,94,234,0.2); box-shadow: 0 0 20px rgba(165,94,234,0.2); }
+    .choice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .choice-btn.selected { opacity: 1 !important; border-width: 3px; }
+    .choice-btn.winner-reveal { background: rgba(255,215,0,0.18) !important; border-color: #ffd700 !important; color: #ffd700 !important; opacity: 1 !important; }
+    .choice-btn.loser-reveal { opacity: 0.35 !important; }
+    .letter-badge {
+      font-family: 'Orbitron', sans-serif; font-size: 1rem; font-weight: 700;
+      width: 32px; height: 32px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.1); flex-shrink: 0;
+    }
+    .vote-status { text-align: center; margin-top: 1.25rem; font-size: 1rem; color: #2ed573; font-weight: 600; min-height: 1.5rem; }
+    .times-up { text-align: center; margin-top: 1rem; color: #ff4757; font-size: 1.1rem; font-weight: 600; }
+
+    /* Game over screen */
+    #gameover-screen { text-align: center; }
+    #gameover-screen h2 { font-family: 'Orbitron', sans-serif; color: #ffd700; font-size: 2rem; margin-bottom: 1rem; }
+    .score-display { font-size: 3.5rem; font-weight: 900; color: #00d4ff; margin: 0.5rem 0; text-shadow: 0 0 30px rgba(0,212,255,0.5); }
+    .title-badge {
+      display: inline-block; padding: 0.5rem 1.5rem;
+      background: rgba(165,94,234,0.2); border: 1px solid rgba(165,94,234,0.5);
+      border-radius: 100px; color: #a55eea; font-family: 'Orbitron', sans-serif;
+      font-size: 0.85rem; margin-top: 0.75rem; letter-spacing: 0.05em;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="name" id="header-name">CELL WAR</span>
+    <span class="code" id="header-code"></span>
+  </div>
+
+  <div class="screen">
+    <!-- Join Screen -->
+    <div id="join-screen">
+      <h1>⚡ CELL WAR</h1>
+      <div class="code-badge" id="join-code-display"></div>
+      <div class="field">
+        <label for="student-name">Your Name</label>
+        <input type="text" id="student-name" placeholder="Enter your name..." maxlength="30" autocomplete="off" />
+      </div>
+      <button class="btn-join" onclick="joinSession()">JOIN →</button>
+      <p class="error hidden" id="join-error"></p>
+    </div>
+
+    <!-- Lobby Screen -->
+    <div id="lobby-screen" class="hidden">
+      <h2>⚡ You're In!</h2>
+      <p>Waiting for the host to start the game...</p>
+    </div>
+
+    <!-- Voting Screen -->
+    <div id="voting-screen" class="hidden">
+      <p class="q-progress" id="q-progress">QUESTION 1 OF 1</p>
+      <p class="q-text" id="q-text"></p>
+      <div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar"></div></div>
+      <div class="choices" id="choices-list"></div>
+      <p class="vote-status" id="vote-status"></p>
+      <p class="times-up hidden" id="times-up">⏰ Votes are in — winner highlighted!</p>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="hidden">
+      <h2>GAME OVER</h2>
+      <div class="score-display" id="final-score">0/0</div>
+      <p style="color:#a0a0cc;margin-top:0.5rem;">times you voted with the crowd</p>
+      <div class="title-badge" id="final-title"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const pathCode = window.location.pathname.split('/join/')[1]?.toUpperCase() || '';
+    let sessionCode = pathCode;
+    let totalQuestions = 1;
+
+    document.getElementById('join-code-display').textContent = pathCode;
+    document.getElementById('header-code').textContent = pathCode;
+
+    function showScreen(id) {
+      ['join-screen','lobby-screen','voting-screen','gameover-screen'].forEach(s => {
+        document.getElementById(s).classList.toggle('hidden', s !== id);
+      });
+    }
+
+    function joinSession() {
+      const name = document.getElementById('student-name').value.trim();
+      if (!name) { showErr('Enter your name first!'); return; }
+      if (!sessionCode) { showErr('No session code in URL'); return; }
+      socket.emit('join_session', { sessionCode, name });
+    }
+
+    function showErr(msg) {
+      const el = document.getElementById('join-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    document.getElementById('student-name').addEventListener('keydown', e => {
+      if (e.key === 'Enter') joinSession();
+    });
+
+    socket.on('joined_ok', ({ name }) => {
+      document.getElementById('header-name').textContent = name;
+      showScreen('lobby-screen');
+    });
+
+    socket.on('error_msg', ({ message }) => {
+      showErr(message);
+    });
+
+    const LETTERS = ['A', 'B', 'C', 'D'];
+
+    socket.on('question_active', ({ questionText, choices, questionIndex, total, secondsRemaining }) => {
+      if (total) totalQuestions = total;
+      document.getElementById('q-progress').textContent = `QUESTION ${questionIndex + 1} OF ${totalQuestions}`;
+      document.getElementById('q-text').textContent = questionText;
+      document.getElementById('vote-status').textContent = '';
+      document.getElementById('times-up').classList.add('hidden');
+
+      const timerBar = document.getElementById('timer-bar');
+      const duration = secondsRemaining || 30;
+      timerBar.style.transition = 'none';
+      timerBar.style.width = '100%';
+      timerBar.style.background = '#00d4ff';
+      // Force reflow then animate
+      timerBar.getBoundingClientRect();
+      timerBar.style.transition = `width ${duration}s linear, background 0.5s`;
+      timerBar.style.width = '0%';
+
+      const list = document.getElementById('choices-list');
+      list.innerHTML = '';
+      choices.forEach((choice, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.dataset.choice = i;
+        btn.innerHTML = `<span class="letter-badge">${LETTERS[i]}</span>${escHtml(choice)}`;
+        btn.addEventListener('click', () => submitVote(i));
+        list.appendChild(btn);
+      });
+
+      showScreen('voting-screen');
+    });
+
+    function submitVote(choiceIndex) {
+      const btns = document.querySelectorAll('.choice-btn');
+      btns.forEach(b => b.disabled = true);
+      socket.emit('submit_vote', { questionId: null, choiceIndex });
+    }
+
+    socket.on('vote_accepted', ({ choiceIndex }) => {
+      document.getElementById('vote-status').textContent = `✓ Vote locked in! (${LETTERS[choiceIndex]})`;
+      const btn = document.querySelectorAll('.choice-btn')[choiceIndex];
+      if (btn) btn.classList.add('selected');
+    });
+
+    socket.on('question_over', ({ winnerIndex }) => {
+      document.getElementById('times-up').classList.remove('hidden');
+      document.getElementById('vote-status').textContent = '';
+      const btns = document.querySelectorAll('.choice-btn');
+      btns.forEach((btn, i) => {
+        btn.disabled = true;
+        if (i === winnerIndex) btn.classList.add('winner-reveal');
+        else btn.classList.add('loser-reveal');
+      });
+      const timerBar = document.getElementById('timer-bar');
+      timerBar.style.transition = 'none';
+      timerBar.style.width = timerBar.style.width;
+    });
+
+    socket.on('timer_tick', ({ secondsRemaining }) => {
+      const timerBar = document.getElementById('timer-bar');
+      if (secondsRemaining <= 10) timerBar.style.background = '#ff4757';
+      else if (secondsRemaining <= 20) timerBar.style.background = '#ffd700';
+    });
+
+    socket.on('game_over', ({ score, total, title }) => {
+      totalQuestions = total;
+      document.getElementById('final-score').textContent = `${score}/${total}`;
+      document.getElementById('final-title').textContent = title;
+      showScreen('gameover-screen');
+    });
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>

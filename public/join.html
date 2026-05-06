@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>CELL WAR — Join</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a1a;
+      color: #e0e0ff;
+      font-family: 'Inter', sans-serif;
+      min-height: 100dvh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 2rem 1.5rem;
+    }
+    .stars {
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 60% 70%, rgba(255,255,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 80% 20%, rgba(255,255,255,0.5) 0%, transparent 100%),
+        radial-gradient(1px 1px at 40% 80%, rgba(255,255,255,0.2) 0%, transparent 100%);
+      background-size: 300px 300px;
+      animation: starDrift 60s linear infinite;
+    }
+    @keyframes starDrift { to { background-position: 300px 300px; } }
+    .card {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 380px;
+      text-align: center;
+    }
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(2.5rem, 10vw, 4rem);
+      font-weight: 900;
+      color: #00d4ff;
+      text-shadow: 0 0 40px rgba(0,212,255,0.6);
+      margin-bottom: 0.25rem;
+    }
+    .tagline {
+      color: #a55eea; font-size: 0.85rem;
+      letter-spacing: 0.1em; margin-bottom: 3rem;
+    }
+    .field { margin-bottom: 1.25rem; text-align: left; }
+    .field label {
+      display: block; font-size: 0.75rem; color: #a0a0cc;
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem;
+    }
+    .code-input {
+      width: 100%;
+      background: rgba(255,255,255,0.07);
+      border: 2px solid rgba(255,215,0,0.3);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      color: #ffd700;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      text-align: center;
+      text-transform: uppercase;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .code-input::placeholder { color: rgba(255,215,0,0.2); letter-spacing: 0.35em; }
+    .code-input:focus {
+      border-color: #ffd700;
+      box-shadow: 0 0 0 3px rgba(255,215,0,0.15), 0 0 30px rgba(255,215,0,0.1);
+    }
+    .btn-join {
+      width: 100%; padding: 1.1rem;
+      background: linear-gradient(135deg, #00d4ff, #0099bb);
+      color: #0a0a1a;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700; font-size: 1.1rem;
+      border: none; border-radius: 12px; cursor: pointer;
+      box-shadow: 0 0 30px rgba(0,212,255,0.3);
+      min-height: 60px;
+      transition: box-shadow 0.2s, transform 0.1s;
+      margin-top: 0.25rem;
+    }
+    .btn-join:hover { box-shadow: 0 0 50px rgba(0,212,255,0.5); }
+    .btn-join:active { transform: scale(0.98); }
+    .error {
+      color: #ff4757; font-size: 0.9rem;
+      margin-top: 0.75rem; min-height: 1.4rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="card">
+    <h1>⚡ CELL WAR</h1>
+    <p class="tagline">Enter your session code to join</p>
+
+    <div class="field">
+      <label for="code-input">Session Code</label>
+      <input
+        id="code-input"
+        class="code-input"
+        type="text"
+        maxlength="6"
+        placeholder="XXXXXX"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+      />
+    </div>
+
+    <button class="btn-join" onclick="go()">JOIN →</button>
+    <p class="error" id="error"></p>
+  </div>
+
+  <script>
+    const input = document.getElementById('code-input');
+
+    // Force uppercase as user types
+    input.addEventListener('input', () => {
+      const pos = input.selectionStart;
+      input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      input.setSelectionRange(pos, pos);
+    });
+
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') go();
+    });
+
+    function go() {
+      const code = input.value.trim().toUpperCase();
+      const errEl = document.getElementById('error');
+      if (code.length === 0) { errEl.textContent = 'Enter a session code.'; return; }
+      if (code.length < 6) { errEl.textContent = 'Codes are 6 characters — keep typing!'; return; }
+      errEl.textContent = '';
+      window.location.href = `/join/${code}`;
+    }
+
+    // Auto-focus on load
+    input.focus();
+  </script>
+</body>
+</html>
