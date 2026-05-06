@@ -215,7 +215,7 @@ function closeVoting(session, io) {
 }
 
 function startTimer(session, io) {
-  session.secondsRemaining = 30;
+  session.secondsRemaining = 20;
   session.clutchWindow = new Array(session.currentVotes.length).fill(0);
 
   session.timer = setInterval(() => {
@@ -252,7 +252,7 @@ function startQuestion(session, questionIndex, io) {
     choices: q.choices,
     questionIndex,
     total: session.questions.length,
-    secondsRemaining: 30,
+    secondsRemaining: 20,
   });
 
   startTimer(session, io);
@@ -380,8 +380,17 @@ io.on('connection', (socket) => {
     if (!session || session.state !== 'question') return;
 
     const student = session.students.get(socket.id);
-    if (!student || student.votedThisRound) return;
+    if (!student) return;
     if (typeof choiceIndex !== 'number' || choiceIndex < 0 || choiceIndex >= session.currentVotes.length) return;
+    if (student.lastVoteChoice === choiceIndex) return; // same choice, no-op
+
+    // Undo previous vote if changing answer
+    if (student.votedThisRound && student.lastVoteChoice >= 0) {
+      session.currentVotes[student.lastVoteChoice]--;
+      if (session.secondsRemaining <= 10) {
+        session.clutchWindow[student.lastVoteChoice] = Math.max(0, (session.clutchWindow[student.lastVoteChoice] || 0) - 1);
+      }
+    }
 
     student.votedThisRound = true;
     student.lastVoteChoice = choiceIndex;

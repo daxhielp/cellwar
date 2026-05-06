@@ -88,6 +88,10 @@
     .choice-btn:hover:not(:disabled)[data-choice="3"] { background: rgba(165,94,234,0.2); box-shadow: 0 0 20px rgba(165,94,234,0.2); }
     .choice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .choice-btn.selected { opacity: 1 !important; border-width: 3px; }
+    .choice-btn[data-choice="0"].selected { background: rgba(0,212,255,0.28) !important; box-shadow: 0 0 24px rgba(0,212,255,0.45), inset 0 0 12px rgba(0,212,255,0.15); border-color: #00d4ff !important; }
+    .choice-btn[data-choice="1"].selected { background: rgba(255,71,87,0.28) !important; box-shadow: 0 0 24px rgba(255,71,87,0.45), inset 0 0 12px rgba(255,71,87,0.15); border-color: #ff4757 !important; }
+    .choice-btn[data-choice="2"].selected { background: rgba(46,213,115,0.28) !important; box-shadow: 0 0 24px rgba(46,213,115,0.45), inset 0 0 12px rgba(46,213,115,0.15); border-color: #2ed573 !important; }
+    .choice-btn[data-choice="3"].selected { background: rgba(165,94,234,0.28) !important; box-shadow: 0 0 24px rgba(165,94,234,0.45), inset 0 0 12px rgba(165,94,234,0.15); border-color: #a55eea !important; }
     .choice-btn.winner-reveal { background: rgba(255,215,0,0.18) !important; border-color: #ffd700 !important; color: #ffd700 !important; opacity: 1 !important; }
     .choice-btn.loser-reveal { opacity: 0.35 !important; }
     .letter-badge {
@@ -209,7 +213,7 @@
       document.getElementById('times-up').classList.add('hidden');
 
       const timerBar = document.getElementById('timer-bar');
-      const duration = secondsRemaining || 30;
+      const duration = secondsRemaining || 20;
       timerBar.style.transition = 'none';
       timerBar.style.width = '100%';
       timerBar.style.background = '#00d4ff';
@@ -224,7 +228,7 @@
         const btn = document.createElement('button');
         btn.className = 'choice-btn';
         btn.dataset.choice = i;
-        btn.innerHTML = `<span class="letter-badge">${LETTERS[i]}</span>${escHtml(choice)}`;
+        btn.innerHTML = `<span class="letter-badge">${LETTERS[i]}</span><span class="choice-text">${escHtml(choice)}</span>`;
         btn.addEventListener('click', () => submitVote(i));
         list.appendChild(btn);
       });
@@ -233,15 +237,22 @@
     });
 
     function submitVote(choiceIndex) {
-      const btns = document.querySelectorAll('.choice-btn');
-      btns.forEach(b => b.disabled = true);
       socket.emit('submit_vote', { questionId: null, choiceIndex });
     }
 
     socket.on('vote_accepted', ({ choiceIndex }) => {
-      document.getElementById('vote-status').textContent = `✓ Vote locked in! (${LETTERS[choiceIndex]})`;
-      const btn = document.querySelectorAll('.choice-btn')[choiceIndex];
-      if (btn) btn.classList.add('selected');
+      document.getElementById('vote-status').textContent = `✓ Voted ${LETTERS[choiceIndex]} — tap another to change`;
+      const btns = document.querySelectorAll('.choice-btn');
+      btns.forEach((b, i) => {
+        const badge = b.querySelector('.letter-badge');
+        if (i === choiceIndex) {
+          b.classList.add('selected');
+          if (badge) badge.textContent = '✓';
+        } else {
+          b.classList.remove('selected');
+          if (badge) badge.textContent = LETTERS[i];
+        }
+      });
     });
 
     socket.on('question_over', ({ winnerIndex }) => {
